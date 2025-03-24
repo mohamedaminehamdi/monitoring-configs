@@ -483,3 +483,246 @@ RestartSec=10
 WantedBy=multi-user.target
 ```
 
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now promtail
+```
+
+Verify: `curl -s http://localhost:9080/ready`
+
+---
+
+## 8. SSH Tunnels
+
+If the target server is remote (e.g., AWS EC2), use SSH tunnels to securely expose its ports to the monitoring server.
+
+On the **monitoring server**, install autossh:
+
+```bash
+sudo apt-get install -y autossh
+```
+
+### Create tunnel service
+
+```bash
+sudo nano /etc/systemd/system/autossh-myapp.service
+```
+
+```ini
+[Unit]
+Description=AutoSSH tunnel to My App Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=<your-user>
+ExecStart=/usr/bin/autossh -M 0 -N \
+  -o "ServerAliveInterval=30" \
+  -o "ServerAliveCountMax=3" \
+  -i /home/<your-user>/.ssh/<key>.pem \
+  -L <local-port>:localhost:<app-port> \
+  -L <local-port>:localhost:9100 \
+  -R 3100:localhost:3100 \
+  <user>@<target-server-ip>
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**Port mapping explained:**
+
+| Flag | Direction | Purpose |
+|------|-----------|---------|
+| `-L 9101:localhost:3001` | Pull (monitoring ← target) | Access app metrics from monitoring server |
+| `-L 9102:localhost:9100` | Pull (monitoring ← target) | Access Node Exporter from monitoring server |
+| `-R 3100:localhost:3100` | Push (target → monitoring) | Allow Promtail on target to reach Loki |
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now autossh-myapp
+sudo systemctl status autossh-myapp
+```
+
+### Verify tunnels
+
+```bash
+# Test app metrics (from monitoring server)
+curl -s http://localhost:9101/metrics | head -3
+
+# Test node exporter (from monitoring server)
+curl -s http://localhost:9102/metrics | head -3
+
+# Test Loki reachability (from target server)
+curl -s http://localhost:3100/ready
+```
+
+---
+
+## 9. Configure Prometheus
+
+Add scrape targets for your app.
+
+Edit `/etc/prometheus/prometheus.yml` on the **monitoring server**:
+
+```yaml
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Node Exporter on monitoring server itself
+  - job_name: "node_exporter"
+    static_configs:
+      - targets: ["localhost:9100"]
+
+  # Your app's custom metrics (via tunnel)
+  - job_name: "my-app"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["localhost:9101"]
+        labels:
+          app: "my-app"
+
+  # Target server system metrics (via tunnel)
+  - job_name: "my-app-server"
+    static_configs:
+      - targets: ["localhost:9102"]
+        labels:
+          app: "my-app-server"
+
+  # Blackbox HTTP probes (uptime + SSL)
+  - job_name: "blackbox-http"
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - https://myapp.com
+          - https://api.myapp.com/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: localhost:9115
+```
+
+```bash
+# Validate config
+promtool check config /etc/prometheus/prometheus.yml
+
+# Restart
+sudo systemctl restart prometheus
+```
+
+### Verify targets
+
+```bash
+curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'
+```
+
+All targets should show `"health": "up"`.
+
+---
+
+## 10. Add Data Sources in Grafana
+
+In Grafana UI (`https://grafana.yourdomain.com`):
+
+### Prometheus
+1. **Connections > Data sources > Add data source**
+2. Select **Prometheus**
+3. URL: `http://localhost:9090`
+4. Click **Save & test** — should say "Successfully queried the Prometheus API"
+
+### Loki
+1. **Connections > Data sources > Add data source**
+2. Select **Loki**
+3. URL: `http://localhost:3100`
+4. Click **Save & test** — should say "Data source successfully connected"
+
+---
+
+## 11. Create Dashboards
+
+### Option A: Import a pre-built template
+
+For system metrics (Node Exporter):
+1. **Dashboards > New > Import**
+2. Enter template ID: **1860** (Node Exporter Full)
+3. Select your Prometheus data source
+4. Click **Import**
+
+### Option B: Import a custom JSON
+
+1. Create a dashboard JSON file (see examples below)
+2. **Dashboards > New > Import > Upload dashboard JSON file**
+3. Select data source, click **Import**
+
+### Option C: Build manually
+
+1. **Dashboards > New > New Dashboard > Add visualization**
+2. Select data source (Prometheus or Loki)
+3. Write your query
+4. Choose panel type (Time series, Stat, Gauge, Logs, etc.)
+5. Configure panel options (title, units, thresholds, legend)
+6. Click **Apply**
+
+### Common panel types and queries
+
+**Request Rate (Time series):**
+```promql
+rate(http_requests_total{job="my-app"}[5m])
+```
+Legend: `{{method}} {{route}} {{status_code}}`
+
+**Response Time Percentiles (Time series):**
+```promql
+histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="my-app"}[5m]))
+histogram_quantile(0.50, rate(http_request_duration_seconds_bucket{job="my-app"}[5m]))
+```
+
+**Error Rate (Time series):**
+```promql
+sum(rate(http_requests_total{job="my-app", status_code=~"5.."}[5m]))
+```
+
+**Service Uptime (Stat):**
+```promql
+probe_success{job="blackbox-http"}
+```
+Value mappings: 1 = UP (green), 0 = DOWN (red)
+
+**SSL Cert Expiry (Stat):**
+```promql
+(probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time()) / 86400
+```
+Unit: days
+
+**CPU Usage (Time series):**
+```promql
+rate(process_cpu_seconds_total{job="my-app"}[5m])
+```
+
+**Memory Usage (Time series):**
+```promql
+process_resident_memory_bytes{job="my-app"}
+```
+Unit: bytes (SI)
+
+**Application Logs (Logs panel — Loki):**
+```logql
+{job="my-app"}
+```
+Filter errors: `{job="my-app", level="error"}`
+
+---
+
