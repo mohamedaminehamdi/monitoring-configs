@@ -726,3 +726,245 @@ Filter errors: `{job="my-app", level="error"}`
 
 ---
 
+## 12. Create Alert Rules
+
+### In Grafana UI
+
+1. **Alerting > Alert rules > New alert rule**
+2. **Name** the alert
+3. **Query A**: select data source, enter PromQL query
+4. **Expression B (Reduce)**: reducer = Last, input = A
+5. **Expression C (Threshold)**: set condition (e.g., "is above 0.5")
+6. **Folder**: create or select an alert folder
+7. **Evaluation group**: create or select (e.g., "my-app-checks", interval: 1m)
+8. **Pending period**: how long condition must be true before firing
+9. **Labels**: add `severity` (critical/warning) and `service`
+10. **Annotations**: add `summary` and `description`
+11. Click **Save rule and exit**
+
+### Essential alerts for any project
+
+| Alert | Query | Condition | Pending | Severity |
+|-------|-------|-----------|---------|----------|
+| Service Down | `probe_success{job="blackbox-http"}` | < 1 | 2m | critical |
+| High Error Rate | `sum(rate(http_requests_total{job="my-app", status_code=~"5.."}[5m]))` | > 0.5 | 2m | critical |
+| High CPU | `100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)` | > 85 | 5m | warning |
+| High Memory | `(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100` | > 85 | 5m | warning |
+| Disk Full | `(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100` | > 80 | 10m | critical |
+| SSL Cert Expiring | `(probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time()) / 86400` | < 14 | 0s | warning |
+
+### Via provisioning (JSON file)
+
+Place alert JSON files in `/etc/grafana/provisioning/alerting/` and restart Grafana.
+
+```bash
+sudo systemctl restart grafana-server
+```
+
+---
+
+## 13. Configure Slack Notifications
+
+### Create a Slack webhook
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps)
+2. Create a new app > From scratch
+3. Enable **Incoming Webhooks**
+4. Add a webhook to a channel (e.g., `#alerts`)
+5. Copy the webhook URL
+
+### Add contact point in Grafana
+
+1. **Alerting > Contact points > Add contact point**
+2. Name: `Slack`
+3. Integration: **Slack**
+4. Webhook URL: paste your webhook URL
+5. Optional: set channel, title template, message template
+6. Click **Test** to verify, then **Save**
+
+### Set as default notification policy
+
+1. **Alerting > Notification policies**
+2. Edit the default policy
+3. Set contact point to `Slack`
+4. Save
+
+Now all alerts fire to Slack by default.
+
+---
+
+## 14. Expose Grafana with HTTPS
+
+Use Caddy (simplest) or Nginx as a reverse proxy.
+
+### Option A: Caddy (recommended — auto HTTPS)
+
+```bash
+sudo apt install -y caddy
+```
+
+Edit `/etc/caddy/Caddyfile`:
+
+```
+grafana.yourdomain.com {
+    reverse_proxy localhost:3000
+}
+```
+
+```bash
+sudo systemctl restart caddy
+```
+
+Caddy automatically provisions and renews Let's Encrypt certificates.
+
+### Option B: Nginx + Certbot
+
+```bash
+sudo apt install -y nginx certbot python3-certbot-nginx
+```
+
+```bash
+sudo nano /etc/nginx/sites-available/grafana
+```
+
+```nginx
+server {
+    listen 80;
+    server_name grafana.yourdomain.com;
+
+    location / {
+        proxy_pass http://localhost:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # WebSocket support (for live dashboard updates)
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/grafana /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot --nginx -d grafana.yourdomain.com
+```
+
+---
+
+## 15. Maintenance
+
+### Daily checks
+
+```bash
+# All services running?
+sudo systemctl status prometheus grafana-server loki blackbox_exporter
+
+# All Prometheus targets healthy?
+curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'
+
+# Loki ready?
+curl -s http://localhost:3100/ready
+
+# Tunnel alive?
+sudo systemctl status autossh-myapp
+```
+
+### Update components
+
+```bash
+# Check current versions
+prometheus --version
+loki --version
+grafana-server --version
+
+# Update Grafana
+sudo apt-get update && sudo apt-get install -y grafana
+sudo systemctl restart grafana-server
+
+# Update Prometheus/Loki/Promtail — download new version and replace binary
+# Then restart the service
+```
+
+### Backup Grafana
+
+```bash
+# Grafana stores dashboards and settings in SQLite by default
+sudo cp /var/lib/grafana/grafana.db /backup/grafana-$(date +%Y%m%d).db
+
+# Or export dashboards via API
+curl -s -H "Authorization: Bearer <api-key>" \
+  http://localhost:3000/api/dashboards/uid/<dashboard-uid> | jq . > dashboard-backup.json
+```
+
+### Disk usage
+
+```bash
+# Prometheus data
+du -sh /var/lib/prometheus/
+
+# Loki data
+du -sh /var/lib/loki/
+
+# Adjust retention if needed:
+# Prometheus: --storage.tsdb.retention.time=90d (in service file)
+# Loki: retention_period: 30d (in loki-config.yaml)
+```
+
+### Restart after config changes
+
+```bash
+# After editing prometheus.yml
+promtool check config /etc/prometheus/prometheus.yml
+sudo systemctl restart prometheus
+
+# After editing loki-config.yaml
+sudo systemctl restart loki
+
+# After editing promtail-config.yaml (on target server)
+sudo systemctl restart promtail
+
+# After adding provisioning files
+sudo systemctl restart grafana-server
+```
+
+---
+
+## Quick Reference
+
+### Default ports
+
+| Service | Port |
+|---------|------|
+| Grafana | 3000 |
+| Prometheus | 9090 |
+| Loki | 3100 |
+| Node Exporter | 9100 |
+| Blackbox Exporter | 9115 |
+| Promtail | 9080 |
+
+### Config file locations
+
+| Service | Config | Data |
+|---------|--------|------|
+| Grafana | `/etc/grafana/grafana.ini` | `/var/lib/grafana/` |
+| Prometheus | `/etc/prometheus/prometheus.yml` | `/var/lib/prometheus/` |
+| Loki | `/etc/loki/loki-config.yaml` | `/var/lib/loki/` |
+| Blackbox | `/etc/blackbox_exporter/blackbox.yml` | — |
+| Promtail | `/etc/promtail/promtail-config.yaml` | `/var/lib/promtail/` |
+| Node Exporter | — (no config needed) | — |
+
+### Service commands
+
+```bash
+sudo systemctl start <service>
+sudo systemctl stop <service>
+sudo systemctl restart <service>
+sudo systemctl status <service>
+sudo systemctl enable <service>    # start on boot
+sudo journalctl -u <service> -f   # tail logs
+```
