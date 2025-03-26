@@ -1,0 +1,21 @@
+[Unit]
+Description=AutoSSH tunnel to Beat AI EC2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=monitoring-host
+ExecStart=/usr/bin/autossh -M 0 -N \
+  -o "ServerAliveInterval=30" \
+  -o "ServerAliveCountMax=3" \
+  -i /home/monitoring-host/.ssh/ec2-access.pem \
+  -L 9101:localhost:3001 \
+  -L 9102:localhost:9100 \
+  -L 9103:localhost:3000 \
+  -R 3100:localhost:3100 \
+  ubuntu@ec2-203-0-113-10.us-west-2.compute.amazonaws.com
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
