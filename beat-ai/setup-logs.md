@@ -65,3 +65,57 @@ sudo mv loki-linux-amd64 /usr/local/bin/loki
 sudo chmod +x /usr/local/bin/loki
 rm loki-linux-amd64.zip
 
+# Create loki user and directories
+sudo useradd --system --no-create-home --shell /bin/false loki
+sudo mkdir -p /etc/loki /var/lib/loki
+sudo chown loki:loki /var/lib/loki
+
+# Copy config
+sudo cp ~/loki-config.yaml /etc/loki/loki-config.yaml
+
+# Copy and enable service
+sudo cp ~/loki.service /etc/systemd/system/loki.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now loki
+
+# Verify
+sudo systemctl status loki
+curl -s http://localhost:3100/ready
+```
+
+---
+
+## Step 3: Add Loki Data Source in Grafana
+
+1. Go to **Connections > Data sources > Add data source**
+2. Select **Loki**
+3. URL: `http://localhost:3100`
+4. Click **Save & test**
+
+---
+
+## Step 4: Update Docker Deployment (EC2)
+
+The deploy workflow needs a volume mount so log files persist outside the container.
+
+In the `docker run` command, add `-v /var/log/beat-ai:/app/logs`:
+
+```bash
+docker run -d \
+  --restart unless-stopped \
+  --env-file /home/ubuntu/backend.env \
+  -p $HOST_PORT:$CONTAINER_PORT \
+  -v /var/log/beat-ai:/app/logs \
+  --name $CONTAINER_NAME \
+  $IMAGE_URI
+```
+
+Create the log directory on EC2 first:
+
+```bash
+ssh -i ~/.ssh/ec2-access.pem ubuntu@ec2-203-0-113-10.us-west-2.compute.amazonaws.com
+
+sudo mkdir -p /var/log/beat-ai
+sudo chown 1000:1000 /var/log/beat-ai   # matches appuser UID in Docker
+```
+
