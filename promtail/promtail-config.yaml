@@ -1,0 +1,30 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /var/lib/promtail/positions.yaml
+
+clients:
+  # Pushes to Loki on monitoring-host via reverse SSH tunnel (localhost:3100 on EC2 → monitoring-host:3100)
+  - url: http://localhost:3100/loki/api/v1/push
+
+scrape_configs:
+  # Beat AI API application logs
+  - job_name: beat-ai-api
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: beat-ai-api
+          __path__: /var/log/beat-ai/*.log
+
+    pipeline_stages:
+      # Parse JSON logs from Winston
+      - json:
+          expressions:
+            level: level
+            message: message
+            context: context
+            timestamp: timestamp
+
