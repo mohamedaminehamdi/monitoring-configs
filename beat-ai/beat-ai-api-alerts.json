@@ -1,0 +1,151 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "beat-ai-api-checks",
+      "folder": "beat-ai-alerts",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "beat-ai-cron-failed",
+          "title": "Cron Job Failed",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "cron_job_success{job=\"beat-ai-api\"}",
+                "legendFormat": "{{job}} — {{step}}",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "-100",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["A"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "datasource": { "type": "__expr__", "uid": "-100" },
+                "expression": "A",
+                "reducer": "last",
+                "type": "reduce",
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "-100",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "datasource": { "type": "__expr__", "uid": "-100" },
+                "expression": "B",
+                "type": "threshold",
+                "refId": "C"
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "for": "0s",
+          "annotations": {
+            "summary": "Cron job step {{ $labels.step }} failed (job={{ $labels.job }})",
+            "description": "The cron step {{ $labels.step }} returned failure (0). This means the daily pipeline (games → odds → ATS → questions → personas) may have stale data."
+          },
+          "labels": {
+            "severity": "critical",
+            "service": "beat-ai-api"
+          }
+        },
+        {
+          "uid": "beat-ai-high-error-rate",
+          "title": "High Error Rate (5xx)",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "sum(rate(http_requests_total{job=\"beat-ai-api\", status_code=~\"5..\"}[5m]))",
+                "legendFormat": "5xx rate",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "-100",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["A"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "datasource": { "type": "__expr__", "uid": "-100" },
+                "expression": "A",
+                "reducer": "last",
+                "type": "reduce",
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "-100",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [0.5], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "datasource": { "type": "__expr__", "uid": "-100" },
+                "expression": "B",
+                "type": "threshold",
+                "refId": "C"
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "for": "2m",
+          "annotations": {
+            "summary": "High 5xx error rate on beat-ai-api",
+            "description": "The API is returning more than 0.5 errors/sec (5xx) over the last 5 minutes. Check application logs for root cause."
+          },
+          "labels": {
+            "severity": "critical",
+            "service": "beat-ai-api"
+          }
+        }
+      ]
+    }
+  ]
+}
