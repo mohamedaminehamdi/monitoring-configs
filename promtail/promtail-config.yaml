@@ -28,3 +28,43 @@ scrape_configs:
             context: context
             timestamp: timestamp
 
+      # Set log level as a label
+      - labels:
+          level:
+          context:
+
+      # Use Winston's timestamp
+      - timestamp:
+          source: timestamp
+          format: "2006-01-02T15:04:05.000Z"
+          fallback_formats:
+            - "2006-01-02T15:04:05.999Z07:00"
+
+      # Use the parsed message as the log line
+      - output:
+          source: message
+
+  # Also scrape Docker container stdout/stderr as fallback
+  - job_name: beat-ai-docker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: beat-ai-docker
+          __path__: /var/lib/docker/containers/*/*.log
+
+    pipeline_stages:
+      - docker: {}
+
+      # Only keep beat-ai-backend container logs
+      - match:
+          selector: '{job="beat-ai-docker"}'
+          stages:
+            - json:
+                expressions:
+                  attrs: attrs
+            - labels:
+                container_name:
+            - match:
+                selector: '{container_name!="beat-ai-backend"}'
+                action: drop
