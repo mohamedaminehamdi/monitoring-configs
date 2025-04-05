@@ -130,3 +130,68 @@ curl -s http://localhost:9201/metrics | head -3
 
 ---
 
+## Node Exporter on EC2
+
+Installed on `platform-rpotential-fuzebox` (203.0.113.11):
+
+- **Version**: 1.8.1
+- **Binary**: `/usr/local/bin/node_exporter`
+- **Service**: `/etc/systemd/system/node_exporter.service`
+- **Port**: 9100 (localhost only, accessed via SSH tunnel)
+
+```bash
+# Check status on EC2
+ssh platform-rpotential-fuzebox
+sudo systemctl status node_exporter
+curl -s http://localhost:9100/metrics | head -3
+```
+
+---
+
+## Grafana Dashboards
+
+### r.Potential FuzeBox — Health Monitor
+
+- **File**: `rpotential-health-dashboard.json`
+- **UID**: `rpotential-health`
+- **Datasource variable**: `DS_PROMETHEUS`
+
+**Panels:**
+1. **Uptime Status** — UP/DOWN stat for each URL (green/red)
+2. **HTTP Response Duration** — line chart with mean/max per URL
+3. **Probe Success History** — step graph showing uptime over time
+4. **SSL Certificate Expiry** — days remaining per URL (color-coded thresholds)
+5. **DNS Lookup Duration** — DNS resolution time per URL
+6. **TLS Handshake Duration** — TLS version info per URL
+7. **HTTP Status Codes** — current response code per URL
+
+### Node Exporter Full (EC2 System Metrics)
+
+- **Template ID**: 1860 (imported from Grafana)
+- Shows: CPU, memory, disk, network, filesystem for the EC2 instance
+
+---
+
+## Alert Rules
+
+### File
+
+`rpotential-health-alerts.json` — provisioned at `/etc/grafana/provisioning/alerting/` on monitoring-host.
+
+**Datasource UID**: `cez4lcogjz9xcd` (Prometheus on monitoring-host)
+
+### Rules
+
+| Alert | Query | Condition | Pending | Severity | Service Label |
+|-------|-------|-----------|---------|----------|---------------|
+| rpotential Google FuzeBox DOWN | `probe_success{instance="https://rpotential.google.fuzebox.example.com"}` | < 1 | 2m | critical | `rpotential-google` |
+| rpotential Adecco FuzeBox DOWN | `probe_success{instance="https://rpotential.adecco.fuzebox.example.com"}` | < 1 | 2m | critical | `rpotential-adecco` |
+| UoP Pipeline Launchpad DOWN | `probe_success{instance="https://uop-pipeline-launchpad..."}` | < 1 | 2m | critical | `rpotential-uop` |
+| SSL Certificate Expiring Soon | `(probe_ssl_earliest_cert_expiry - time()) / 86400` | < 14 days | 0s | warning | `rpotential` |
+
+### Notification Routing
+
+- **Contact point**: `Slack - rpotention`
+- **Policy matcher**: `service =~ rpotential.*`
+- **Channel**: #rpotential (Slack)
+
