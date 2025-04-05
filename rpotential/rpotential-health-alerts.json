@@ -1,0 +1,233 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "rpotential-health-checks",
+      "folder": "rpotential",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "rpotential-google-down",
+          "title": "rpotential Google FuzeBox DOWN",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "probe_success{job=\"blackbox-rpotential\", instance=\"https://rpotential.google.fuzebox.example.com\"}",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "2m",
+          "labels": { "severity": "critical", "service": "rpotential-google" },
+          "annotations": {
+            "summary": "rpotential.google.fuzebox.example.com is DOWN",
+            "description": "The Google FuzeBox frontend has been unreachable for more than 2 minutes."
+          }
+        },
+        {
+          "uid": "rpotential-adecco-down",
+          "title": "rpotential Adecco FuzeBox DOWN",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "probe_success{job=\"blackbox-rpotential\", instance=\"https://rpotential.adecco.fuzebox.example.com\"}",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "2m",
+          "labels": { "severity": "critical", "service": "rpotential-adecco" },
+          "annotations": {
+            "summary": "rpotential.adecco.fuzebox.example.com is DOWN",
+            "description": "The Adecco FuzeBox frontend has been unreachable for more than 2 minutes."
+          }
+        },
+        {
+          "uid": "rpotential-uop-down",
+          "title": "UoP Pipeline Launchpad DOWN",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "probe_success{job=\"blackbox-rpotential\", instance=\"https://uop-pipeline-launchpad.rpotential.fuzebox.example.com\"}",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "2m",
+          "labels": { "severity": "critical", "service": "rpotential-uop" },
+          "annotations": {
+            "summary": "uop-pipeline-launchpad.rpotential.fuzebox.example.com is DOWN",
+            "description": "The UoP Pipeline Launchpad has been unreachable for more than 2 minutes."
+          }
+        },
+        {
+          "uid": "rpotential-ssl-expiring",
+          "title": "rpotential SSL Certificate Expiring Soon",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "(probe_ssl_earliest_cert_expiry{job=\"blackbox-rpotential\"} - time()) / 86400",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [14], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "0s",
+          "labels": { "severity": "warning", "service": "rpotential" },
+          "annotations": {
+            "summary": "SSL certificate expiring in less than 14 days",
+            "description": "An rpotential FuzeBox SSL certificate is expiring soon. Check Certbot auto-renewal on platform-rpotential-fuzebox (203.0.113.11)."
+          }
+        }
+      ]
+    }
+  ]
+}
