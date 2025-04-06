@@ -1,0 +1,233 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "rpotential-server-checks",
+      "folder": "rpotential",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "rpotential-high-cpu",
+          "title": "rpotential EC2 High CPU",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "100 - (avg(rate(node_cpu_seconds_total{job=\"rpotential-fuzebox-server\", mode=\"idle\"}[5m])) * 100)",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [85], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "5m",
+          "labels": { "severity": "warning", "service": "rpotential-server" },
+          "annotations": {
+            "summary": "rpotential EC2 CPU usage above 85%",
+            "description": "platform-rpotential-fuzebox (203.0.113.11) CPU has been above 85% for more than 5 minutes."
+          }
+        },
+        {
+          "uid": "rpotential-high-memory",
+          "title": "rpotential EC2 High Memory",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "(1 - node_memory_MemAvailable_bytes{job=\"rpotential-fuzebox-server\"} / node_memory_MemTotal_bytes{job=\"rpotential-fuzebox-server\"}) * 100",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [85], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "5m",
+          "labels": { "severity": "warning", "service": "rpotential-server" },
+          "annotations": {
+            "summary": "rpotential EC2 memory usage above 85%",
+            "description": "platform-rpotential-fuzebox (203.0.113.11) memory has been above 85% for more than 5 minutes."
+          }
+        },
+        {
+          "uid": "rpotential-disk-full",
+          "title": "rpotential EC2 Disk Full",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "(1 - node_filesystem_avail_bytes{job=\"rpotential-fuzebox-server\", mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"rpotential-fuzebox-server\", mountpoint=\"/\"}) * 100",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [80], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "10m",
+          "labels": { "severity": "critical", "service": "rpotential-server" },
+          "annotations": {
+            "summary": "rpotential EC2 disk usage above 80%",
+            "description": "platform-rpotential-fuzebox (203.0.113.11) root disk has been above 80% for more than 10 minutes."
+          }
+        },
+        {
+          "uid": "rpotential-server-down",
+          "title": "rpotential EC2 Server Unreachable",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "cez4lcogjz9xcd",
+              "model": {
+                "expr": "up{job=\"rpotential-fuzebox-server\"}",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [],
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              }
+            },
+            {
+              "refId": "C",
+              "queryType": "",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["B"] },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "expression": "B",
+                "refId": "C",
+                "type": "threshold"
+              }
+            }
+          ],
+          "for": "2m",
+          "labels": { "severity": "critical", "service": "rpotential-server" },
+          "annotations": {
+            "summary": "rpotential EC2 server is unreachable",
+            "description": "Prometheus cannot reach Node Exporter on platform-rpotential-fuzebox (203.0.113.11) via SSH tunnel. Check autossh-rpotential service on monitoring-host."
+          }
+        }
+      ]
+    }
+  ]
+}
