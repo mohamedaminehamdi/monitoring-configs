@@ -195,3 +195,69 @@ curl -s http://localhost:9100/metrics | head -3
 - **Policy matcher**: `service =~ rpotential.*`
 - **Channel**: #rpotential (Slack)
 
+---
+
+## Verification Commands
+
+Run from monitoring-host:
+
+```bash
+# All services running?
+sudo systemctl status autossh-rpotential prometheus grafana-server blackbox_exporter
+
+# Blackbox probes healthy?
+curl -s "http://localhost:9115/probe?target=https://rpotential.google.fuzebox.example.com&module=http_2xx" | grep probe_success
+curl -s "http://localhost:9115/probe?target=https://rpotential.adecco.fuzebox.example.com&module=http_2xx" | grep probe_success
+curl -s "http://localhost:9115/probe?target=https://uop-pipeline-launchpad.rpotential.fuzebox.example.com&module=http_2xx" | grep probe_success
+
+# Node Exporter tunnel working?
+curl -s http://localhost:9201/metrics | head -3
+
+# Prometheus targets healthy?
+curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | select(.labels.job | test("rpotential")) | {job: .labels.job, instance: .labels.instance, health: .health}'
+```
+
+---
+
+## Troubleshooting
+
+### Tunnel down
+```bash
+sudo journalctl -u autossh-rpotential -f
+# Check if SSH key is still valid
+ssh -i /home/monitoring-host/.ssh/webserver-access.pem ubuntu@203.0.113.11 "echo ok"
+```
+
+### Probe failing
+```bash
+# Test manually
+curl -v https://rpotential.google.fuzebox.example.com
+# Check nginx on EC2
+ssh platform-rpotential-fuzebox "sudo nginx -t && sudo systemctl status nginx"
+```
+
+### Alerts firing incorrectly
+```bash
+# Check datasource UID matches
+curl -s -u admin:PASSWORD http://localhost:3000/api/datasources | jq '.[] | select(.type=="prometheus") | .uid'
+# Should return: cez4lcogjz9xcd
+```
+
+---
+
+## Setup Date
+
+2026-03-15
+
+## Files in this directory
+
+| File | Purpose |
+|------|---------|
+| `rpotential-health-dashboard.json` | Grafana health monitor dashboard |
+| `rpotential-health-alerts.json` | Grafana provisioned alert rules |
+| `rpotential-monitoring-setup.md` | This documentation |
+| `autossh-beatai.service` | SSH tunnel for beat-ai (existing) |
+| `beat-ai-api-dashboard.json` | Beat AI dashboard (existing) |
+| `beat-ai-api-alerts.json` | Beat AI alerts (existing) |
+| `grafana-setup-guide.md` | General setup guide (existing) |
+| `setup-logs.md` | Loki/Promtail setup for beat-ai (existing) |
